@@ -40,6 +40,7 @@ public class CarpetREPVPMod implements ModInitializer, CarpetExtension {
                     if (bot != null) PvPController.doBreachSwap(bot);
                     return 1;
                 }))
+
                 .then(literal("windcharge").executes(ctx -> {
                     ServerPlayerEntity bot = getBot(ctx.getSource(), StringArgumentType.getString(ctx, "player"));
                     if (bot != null) PvPController.startWindCharge(bot);
