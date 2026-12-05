@@ -12,4 +12,7 @@ public class PvPState {
     public int shieldTicks = 0;
     public UUID aimTargetUuid = null;
     public double lastY = Double.NaN;
+    public int breachStage = 0;
+    public int lungeStage = 0;
+    public int savedSlot = 0;
 }
