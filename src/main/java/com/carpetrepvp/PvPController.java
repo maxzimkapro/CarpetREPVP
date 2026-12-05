@@ -4,6 +4,7 @@ import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.PlayerInventory;
 import net.minecraft.item.Item;
 import net.minecraft.item.Items;
+import net.minecraft.registry.Registries;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.Hand;
@@ -47,24 +48,27 @@ public class PvPController {
         s.maceStage = 1;
     }
 
-public static void startBreachSwap(ServerPlayerEntity bot) {
-    PvPState s = getState(bot);
-     int maceSlot = findItem(bot, Items.MACE);
-    if (maceSlot == -1) return;
-    s.savedSlot = bot.getInventory().getSelectedSlot();
-    bot.getInventory().setSelectedSlot(maceSlot);
-    s.breachStage = 1;
-}
+    public static void startBreachSwap(ServerPlayerEntity bot) {
+        PvPState s = getState(bot);
+        PlayerInventory inv = bot.getInventory();
+        int maceSlot = findItem(bot, Items.MACE);
+        if (maceSlot != -1) {
+            s.savedSlot = inv.getSelectedSlot();
+            inv.setSelectedSlot(maceSlot);
+            s.breachStage = 1;
+        }
+    }
 
-public static void startLungeSwap(ServerPlayerEntity bot) {
-    PvPState s = getState(bot);
-    int spearSlot = findSpear(bot);
-    if (spearSlot == -1) return;
-    s.savedSlot = bot.getInventory().getSelectedSlot();
-    bot.getInventory().setSelectedSlot(spearSlot);
-    s.lungeStage = 1;
-}
-
+    public static void startLungeSwap(ServerPlayerEntity bot) {
+        PvPState s = getState(bot);
+        PlayerInventory inv = bot.getInventory();
+        int spearSlot = findSpear(bot);
+        if (spearSlot != -1) {
+            s.savedSlot = inv.getSelectedSlot();
+            inv.setSelectedSlot(spearSlot);
+            s.lungeStage = 1;
+        }
+    }
 
     public static void startWindCharge(ServerPlayerEntity bot) {
         PvPState s = getState(bot);
@@ -126,6 +130,32 @@ public static void startLungeSwap(ServerPlayerEntity bot) {
                 bot.setCurrentHand(Hand.OFF_HAND);
             }
             if (s.shieldTicks == 0) releaseShield(bot);
+        }
+
+        // Breach Swap (тик 1: удар булавой, тик 2: возврат оружия)
+        if (s.breachStage == 1) {
+            Entity target = findNearestTarget(bot, 4.2);
+            if (target != null) {
+                bot.attack(target);
+                bot.swingHand(Hand.MAIN_HAND, true);
+            }
+            s.breachStage = 2;
+        } else if (s.breachStage == 2) {
+            bot.getInventory().setSelectedSlot(s.savedSlot);
+            s.breachStage = 0;
+        }
+
+        // Lunge Swap (тик 1: выпад копьём, тик 2: возврат оружия)
+        if (s.lungeStage == 1) {
+            Entity target = findNearestTarget(bot, 4.8);
+            if (target != null) {
+                bot.attack(target);
+            }
+            bot.swingHand(Hand.MAIN_HAND, true);
+            s.lungeStage = 2;
+        } else if (s.lungeStage == 2) {
+            bot.getInventory().setSelectedSlot(s.savedSlot);
+            s.lungeStage = 0;
         }
 
         if (s.windStage == 1) {
@@ -218,6 +248,15 @@ public static void startLungeSwap(ServerPlayerEntity bot) {
         PlayerInventory inv = bot.getInventory();
         for (int i = 0; i < 9; i++) {
             if (inv.getStack(i).isOf(item)) return i;
+        }
+        return -1;
+    }
+
+    private static int findSpear(ServerPlayerEntity bot) {
+        PlayerInventory inv = bot.getInventory();
+        for (int i = 0; i < 9; i++) {
+            String id = Registries.ITEM.getId(inv.getStack(i).getItem()).getPath();
+            if (id.endsWith("_spear")) return i;
         }
         return -1;
     }
