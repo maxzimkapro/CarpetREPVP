@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "id": "carpetrepvp",
+  "version": "1.0.0",
+  "name": "CarpetREPVP",
+  "description": "Standalone PvP extension for Fabric Carpet adding maceattack, crit, breachswap, windcharge, cart, shield and aimlock.",
+  "authors": ["Custom"],
+  "environment": "*",
+  "entrypoints": {
+    "main": [
+      "com.carpetrepvp.CarpetREPVPMod"
+    ]
+  },
+  "mixins": [
+    "carpetrepvp.mixins.json"
+  ],
+  "depends": {
+    "fabricloader": ">=0.16.0",
+    "minecraft": ">=1.21",
+    "carpet": "*"
+  }
+}
