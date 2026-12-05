@@ -36,11 +36,15 @@ public class CarpetREPVPMod implements ModInitializer, CarpetExtension {
                     return 1;
                 }))
                 .then(literal("breachswap").executes(ctx -> {
-                    ServerPlayerEntity bot = getBot(ctx.getSource(), StringArgumentType.getString(ctx, "player"));
-                    if (bot != null) PvPController.doBreachSwap(bot);
+                      ServerPlayerEntity bot = getBot(ctx.getSource(), StringArgumentType.getString(ctx, "player"));
+                    if (bot != null) PvPController.startBreachSwap(bot);
                     return 1;
                 }))
-
+                .then(literal("lungeswap").executes(ctx -> {
+                    ServerPlayerEntity bot = getBot(ctx.getSource(), StringArgumentType.getString(ctx, "player"));
+                    if (bot != null) PvPController.startLungeSwap(bot);
+                    return 1;
+                }))
                 .then(literal("windcharge").executes(ctx -> {
                     ServerPlayerEntity bot = getBot(ctx.getSource(), StringArgumentType.getString(ctx, "player"));
                     if (bot != null) PvPController.startWindCharge(bot);
