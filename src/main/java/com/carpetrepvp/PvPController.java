@@ -35,14 +35,13 @@ public class PvPController {
     public static void startMaceAttack(ServerPlayerEntity bot) {
         PvPState s = getState(bot);
         int maceSlot = findItem(bot, Items.MACE);
-        if (maceSlot != -1) bot.getInventory().selectedSlot = maceSlot;
+        if (maceSlot != -1) bot.getInventory().setSelectedSlot(maceSlot);
         if (bot.isOnGround()) {
             int wcSlot = findItem(bot, Items.WIND_CHARGE);
             if (wcSlot != -1) {
                 startWindCharge(bot);
             } else {
                 bot.addVelocity(0, 0.85, 0);
-                bot.velocityModified = true;
             }
         }
         s.maceStage = 1;
@@ -50,14 +49,14 @@ public class PvPController {
 
     public static void doBreachSwap(ServerPlayerEntity bot) {
         PlayerInventory inv = bot.getInventory();
-        int prevSlot = inv.selectedSlot;
+        int prevSlot = inv.getSelectedSlot();
         int maceSlot = findItem(bot, Items.MACE);
         Entity target = findNearestTarget(bot, 4.2);
         if (maceSlot != -1 && target != null) {
-            inv.selectedSlot = maceSlot;
+            inv.setSelectedSlot(maceSlot);
             bot.attack(target);
             bot.swingHand(Hand.MAIN_HAND, true);
-            inv.selectedSlot = prevSlot;
+            inv.setSelectedSlot(prevSlot);
         }
     }
 
@@ -67,7 +66,7 @@ public class PvPController {
         if (wcSlot == -1) return;
         s.savedYaw = bot.getYaw();
         s.savedPitch = bot.getPitch();
-        bot.getInventory().selectedSlot = wcSlot;
+        bot.getInventory().setSelectedSlot(wcSlot);
         bot.setPitch(90.0f);
         s.windStage = 1;
     }
@@ -96,6 +95,7 @@ public class PvPController {
 
     public static void tick(ServerPlayerEntity bot) {
         PvPState s = getState(bot);
+        if (!(bot.getEntityWorld() instanceof ServerWorld sw)) return;
 
         double curY = bot.getY();
         if (!Double.isNaN(s.lastY)) {
@@ -107,7 +107,7 @@ public class PvPController {
         }
         s.lastY = curY;
 
-        if (s.aimTargetUuid != null && bot.getWorld() instanceof ServerWorld sw) {
+        if (s.aimTargetUuid != null) {
             Entity target = sw.getEntity(s.aimTargetUuid);
             if (target != null && target.isAlive()) {
                 lookAtBox(bot, target.getBoundingBox());
@@ -123,13 +123,13 @@ public class PvPController {
         }
 
         if (s.windStage == 1) {
-            bot.interactionManager.interactItem(bot, bot.getServerWorld(), bot.getMainHandStack(), Hand.MAIN_HAND);
+            bot.interactionManager.interactItem(bot, sw, bot.getMainHandStack(), Hand.MAIN_HAND);
             s.windStage = 2;
         } else if (s.windStage == 2) {
             bot.setYaw(s.savedYaw);
             bot.setPitch(s.savedPitch);
             int sword = findItem(bot, Items.NETHERITE_SWORD);
-            if (sword != -1 && s.maceStage == 0) bot.getInventory().selectedSlot = sword;
+            if (sword != -1 && s.maceStage == 0) bot.getInventory().setSelectedSlot(sword);
             s.windStage = 0;
         }
 
@@ -154,7 +154,7 @@ public class PvPController {
                 Entity target = findNearestTarget(bot, 4.5);
                 if (target != null && bot.getY() - target.getY() <= 3.6) {
                     int maceSlot = findItem(bot, Items.MACE);
-                    if (maceSlot != -1) bot.getInventory().selectedSlot = maceSlot;
+                    if (maceSlot != -1) bot.getInventory().setSelectedSlot(maceSlot);
                     bot.setSprinting(false);
                     bot.attack(target);
                     bot.swingHand(Hand.MAIN_HAND, true);
@@ -175,25 +175,25 @@ public class PvPController {
             if (s.cartStage == 1) {
                 int railSlot = findRail(bot);
                 if (railSlot != -1) {
-                    bot.getInventory().selectedSlot = railSlot;
+                    bot.getInventory().setSelectedSlot(railSlot);
                     lookAtVec(bot, Vec3d.ofCenter(placePos.down()));
                     BlockHitResult hit = new BlockHitResult(Vec3d.ofCenter(placePos.down()), Direction.UP, placePos.down(), false);
-                    bot.interactionManager.interactBlock(bot, bot.getServerWorld(), bot.getMainHandStack(), Hand.MAIN_HAND, hit);
+                    bot.interactionManager.interactBlock(bot, sw, bot.getMainHandStack(), Hand.MAIN_HAND, hit);
                 }
                 s.cartStage = 2;
             } else if (s.cartStage == 2) {
                 int cartSlot = findItem(bot, Items.TNT_MINECART);
                 if (cartSlot != -1) {
-                    bot.getInventory().selectedSlot = cartSlot;
+                    bot.getInventory().setSelectedSlot(cartSlot);
                     lookAtVec(bot, Vec3d.ofCenter(placePos));
                     BlockHitResult hit = new BlockHitResult(Vec3d.ofCenter(placePos), Direction.UP, placePos, false);
-                    bot.interactionManager.interactBlock(bot, bot.getServerWorld(), bot.getMainHandStack(), Hand.MAIN_HAND, hit);
+                    bot.interactionManager.interactBlock(bot, sw, bot.getMainHandStack(), Hand.MAIN_HAND, hit);
                 }
                 s.cartStage = 3;
             } else if (s.cartStage == 3) {
                 int bowSlot = findItem(bot, Items.BOW);
                 if (bowSlot != -1) {
-                    bot.getInventory().selectedSlot = bowSlot;
+                    bot.getInventory().setSelectedSlot(bowSlot);
                     lookAtVec(bot, Vec3d.ofCenter(placePos).add(0, 0.65, 0));
                     bot.setPitch(bot.getPitch() - 7.5f);
                     bot.setCurrentHand(Hand.MAIN_HAND);
@@ -228,7 +228,7 @@ public class PvPController {
         Box box = bot.getBoundingBox().expand(range);
         Entity best = null;
         double bestDist = range * range;
-        for (Entity e : bot.getWorld().getOtherEntities(bot, box, ent -> ent instanceof ServerPlayerEntity && ent.isAlive() && !ent.isSpectator())) {
+        for (Entity e : bot.getEntityWorld().getOtherEntities(bot, box, ent -> ent instanceof ServerPlayerEntity && ent.isAlive() && !ent.isSpectator())) {
             double d = bot.squaredDistanceTo(e);
             if (d < bestDist) {
                 bestDist = d;
