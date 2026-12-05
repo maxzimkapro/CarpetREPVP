@@ -47,18 +47,24 @@ public class PvPController {
         s.maceStage = 1;
     }
 
-    public static void doBreachSwap(ServerPlayerEntity bot) {
-        PlayerInventory inv = bot.getInventory();
-        int prevSlot = inv.getSelectedSlot();
-        int maceSlot = findItem(bot, Items.MACE);
-        Entity target = findNearestTarget(bot, 4.2);
-        if (maceSlot != -1 && target != null) {
-            inv.setSelectedSlot(maceSlot);
-            bot.attack(target);
-            bot.swingHand(Hand.MAIN_HAND, true);
-            inv.setSelectedSlot(prevSlot);
-        }
-    }
+public static void startBreachSwap(ServerPlayerEntity bot) {
+    PvPState s = getState(bot);
+     int maceSlot = findItem(bot, Items.MACE);
+    if (maceSlot == -1) return;
+    s.savedSlot = bot.getInventory().getSelectedSlot();
+    bot.getInventory().setSelectedSlot(maceSlot);
+    s.breachStage = 1;
+}
+
+public static void startLungeSwap(ServerPlayerEntity bot) {
+    PvPState s = getState(bot);
+    int spearSlot = findSpear(bot);
+    if (spearSlot == -1) return;
+    s.savedSlot = bot.getInventory().getSelectedSlot();
+    bot.getInventory().setSelectedSlot(spearSlot);
+    s.lungeStage = 1;
+}
+
 
     public static void startWindCharge(ServerPlayerEntity bot) {
         PvPState s = getState(bot);
