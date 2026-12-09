@@ -34,7 +34,7 @@ public class PvPController {
         Entity target = findNearestTarget(bot, 6.5);
         if (target == null) return 0;
 
-        if (!bot.isOnGround() && bot.getVelocity().y < -0.08 && bot.fallDistance > 1.5f && bot.squaredDistanceTo(target) <= 20.25) {
+        if (!bot.isOnGround() && bot.getVelocity().y < -0.08 && bot.fallDistance > 1.5 && bot.squaredDistanceTo(target) <= 20.25) {
             return 1;
         }
 
@@ -44,7 +44,7 @@ public class PvPController {
         for (int t = 1; t <= 5; t++) {
             simVy = (simVy - 0.08) * 0.98;
             simY += simVy;
-            if (simVy < 0) simFall += (float) (-simVy);
+            if (simVy < 0) simFall += (-simVy);
             double dx = bot.getX() - target.getX();
             double dy = simY - target.getY();
             double dz = bot.getZ() - target.getZ();
@@ -56,13 +56,21 @@ public class PvPController {
     }
 
     public static void runCustomFunction(ServerPlayerEntity bot, String funcName) {
+        FunctionManager.load();
         if (!FunctionManager.FUNCTIONS.containsKey(funcName)) return;
+        FunctionManager.sortStepsByY(funcName);
         PvPState s = getState(bot);
+        s.maceStage = 0;
+        s.windStage = 0;
+        s.critStage = 0;
+        s.breachStage = 0;
+        s.lungeStage = 0;
         s.runningFuncName = funcName;
         s.funcPc = 0;
         s.funcWaitTicks = 0;
         s.loopStack.clear();
         PvPConfig.log(bot, "runfunc " + funcName);
+        tickVisualFunction(bot, s);
     }
 
     public static void startCrit(ServerPlayerEntity bot) {
@@ -274,7 +282,7 @@ public class PvPController {
         }
 
         if (s.breachStage == 1) {
-            if (!bot.isOnGround() && bot.getVelocity().y < -0.05 && bot.fallDistance > 0.08f) {
+            if (!bot.isOnGround() && bot.getVelocity().y < -0.05 && bot.fallDistance > 0.08) {
                 int maceSlot = findItem(bot, Items.MACE);
                 Entity target = findNearestTarget(bot, 4.2);
                 if (maceSlot != -1 && target != null) {
@@ -363,7 +371,7 @@ public class PvPController {
         }
 
         if (s.critStage == 1) {
-            if (!bot.isOnGround() && bot.getVelocity().y < -0.05 && bot.fallDistance > 0.08f) {
+            if (!bot.isOnGround() && bot.getVelocity().y < -0.05 && bot.fallDistance > 0.08) {
                 Entity target = findNearestTarget(bot, 3.6);
                 if (target != null) {
                     boolean wasSprinting = bot.isSprinting();
@@ -380,7 +388,7 @@ public class PvPController {
         }
 
         if (s.maceStage == 1) {
-            if (!bot.isOnGround() && bot.getVelocity().y < -0.1 && bot.fallDistance > 1.5f) {
+            if (!bot.isOnGround() && bot.getVelocity().y < -0.1 && bot.fallDistance > 1.5) {
                 Entity target = findNearestTarget(bot, 4.5);
                 if (target != null && bot.getY() - target.getY() <= 3.6) {
                     int maceSlot = findItem(bot, Items.MACE);
@@ -499,6 +507,22 @@ public class PvPController {
                     s.funcWaitTicks = Math.max(1, step.ticks);
                     s.funcPc++;
                     return;
+                }
+                case "SET_VAR" -> {
+                    s.vars.put(step.arg, step.ticks);
+                    s.funcPc++;
+                }
+                case "ADD_VAR" -> {
+                    s.vars.put(step.arg, s.vars.getOrDefault(step.arg, 0) + step.ticks);
+                    s.funcPc++;
+                }
+                case "IF_VAR" -> {
+                    int val = s.vars.getOrDefault(step.arg, 0);
+                    if (val < step.ticks) {
+                        s.funcPc = findMatchingEnd(steps, s.funcPc) + 1;
+                    } else {
+                        s.funcPc++;
+                    }
                 }
                 case "REPEAT" -> {
                     s.loopStack.add(new PvPState.LoopFrame(s.funcPc + 1, Math.max(1, step.ticks) - 1, null, false));
@@ -689,7 +713,7 @@ public class PvPController {
         int depth = 0;
         for (int i = openIdx; i < steps.size(); i++) {
             String t = steps.get(i).type;
-            if (t.equals("REPEAT") || t.equals("REPEAT_FOREVER") || t.equals("REPEAT_UNTIL") || t.equals("WHILE") || t.equals("IF_DIST")) depth++;
+            if (t.equals("REPEAT") || t.equals("REPEAT_FOREVER") || t.equals("REPEAT_UNTIL") || t.equals("WHILE") || t.equals("IF_DIST") || t.equals("IF_VAR")) depth++;
             else if (t.equals("END_BLOCK")) {
                 depth--;
                 if (depth <= 0) return i;
