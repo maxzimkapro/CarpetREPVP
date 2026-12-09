@@ -1,14 +1,17 @@
 {
   "schemaVersion": 1,
   "id": "carpetrepvp",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "name": "CarpetREPVP",
-  "description": "Standalone PvP extension for Fabric Carpet adding maceattack, crit, breachswap, windcharge, cart, shield and aimlock.",
-  "authors": ["Custom"],
+  "description": "Standalone PvP extension for Fabric Carpet with visual Function Studio (Key I), Predictive Mace Tracker, and advanced fake player combat.",
+  "authors": ["maxzimkapro"],
   "environment": "*",
   "entrypoints": {
     "main": [
       "com.carpetrepvp.CarpetREPVPMod"
+    ],
+    "client": [
+      "com.carpetrepvp.client.CarpetREPVPClient"
     ]
   },
   "mixins": [
