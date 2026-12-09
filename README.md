@@ -14,3 +14,4 @@ This mod was created specifically for PvP simulators and Scarpet scripts, making
 * `cart` — Place rail, spawn TNT Minecart, and detonate with a bow shot
 * `shield <hold|release|ticks>` — Instant server-side shield control
 * `aimlock <target|off>` — Smooth hitbox tracking without command spam
+* `lunge` — Clean spear attribute swap
