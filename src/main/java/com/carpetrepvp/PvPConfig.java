@@ -4,7 +4,7 @@ import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.text.Text;
 import net.minecraft.util.Formatting;
 
-public class PVPConfig {
+public class PvPConfig {
     public static boolean showLogs = false;
     public static float aimlockSmoothness = 1.0f;
     public static boolean autoReturnSlot = true;
