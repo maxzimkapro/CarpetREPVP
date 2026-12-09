@@ -40,7 +40,7 @@ public class PvPController {
 
         double simY = bot.getY();
         double simVy = bot.getVelocity().y;
-        float simFall = bot.fallDistance;
+        double simFall = bot.fallDistance;
         for (int t = 1; t <= 5; t++) {
             simVy = (simVy - 0.08) * 0.98;
             simY += simVy;
@@ -48,7 +48,7 @@ public class PvPController {
             double dx = bot.getX() - target.getX();
             double dy = simY - target.getY();
             double dz = bot.getZ() - target.getZ();
-            if (simFall > 1.5f && (dx * dx + dy * dy + dz * dz) <= 20.25 && simY >= target.getY() - 0.5) {
+            if (simFall > 1.5 && (dx * dx + dy * dy + dz * dz) <= 20.25 && simY >= target.getY() - 0.5) {
                 return 2;
             }
         }
