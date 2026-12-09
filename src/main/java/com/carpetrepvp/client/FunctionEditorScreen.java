@@ -6,6 +6,8 @@ import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.client.gui.widget.TextFieldWidget;
+import net.minecraft.client.input.CharInput;
+import net.minecraft.client.input.KeyInput;
 import net.minecraft.client.util.InputUtil;
 import net.minecraft.text.Text;
 import org.lwjgl.glfw.GLFW;
@@ -23,6 +25,13 @@ public class FunctionEditorScreen extends Screen {
     private int dragOffX = 0;
     private int dragOffY = 0;
 
+    private float zoom = 1.0f;
+    private int panX = 0;
+    private int panY = 0;
+    private boolean panningCanvas = false;
+    private int panStartX = 0;
+    private int panStartY = 0;
+
     private int ctxMenuIdx = -1;
     private int ctxMenuX = 0;
     private int ctxMenuY = 0;
@@ -33,9 +42,10 @@ public class FunctionEditorScreen extends Screen {
     private int funcListScroll = 0;
 
     private TextFieldWidget nameField;
+    private TextFieldWidget customTicksField;
     private TextFieldWidget varNameField;
     private TextFieldWidget noteOrPublishField;
-    private String statusText = "Drag: Move | RMB: Note/Delete | Shift+LMB: Delete";
+    private String statusText = "+/-: Zoom | Drag: Move | RMB: Note/Del | Shift+LMB: Del";
 
     public FunctionEditorScreen() {
         super(Text.literal("CarpetREPVP Scratch Studio"));
@@ -99,68 +109,84 @@ public class FunctionEditorScreen extends Screen {
 
         // 5 вкладок категорий вверху справа
         int catX = 162;
-        addCatTab(catX, 8, 56, "Movement", "MOVEMENT");
-        addCatTab(catX + 58, 8, 44, "Attack", "ATTACK");
-        addCatTab(catX + 104, 8, 66, "Utility/Food", "UTILITY");
-        addCatTab(catX + 172, 8, 68, "Logic/Loops", "LOGIC");
-        addCatTab(catX + 242, 8, 54, "Variables", "VARS");
+        addCatTab(catX, 8, 52, "Movement", "MOVEMENT");
+        addCatTab(catX + 54, 8, 42, "Attack", "ATTACK");
+        addCatTab(catX + 98, 8, 62, "Utility/Food", "UTILITY");
+        addCatTab(catX + 162, 8, 62, "Logic/Loops", "LOGIC");
+        addCatTab(catX + 226, 8, 50, "Variables", "VARS");
 
-        // Палитра кубиков выбранной категории (справа)
-        int px = w - 116;
-        int py = 30;
-        int bw = 108;
-        int bh = 16;
+        // Кнопки масштаба workspace (+/-)
+        addDrawableChild(ButtonWidget.builder(Text.literal("-"), b -> {
+            zoom = Math.max(0.5f, Math.round((zoom - 0.1f) * 10f) / 10f);
+            statusText = "Workspace Zoom: " + Math.round(zoom * 100) + "%";
+        }).dimensions(w - 44, 8, 18, 16).build());
 
+        addDrawableChild(ButtonWidget.builder(Text.literal("+"), b -> {
+            zoom = Math.min(2.0f, Math.round((zoom + 0.1f) * 10f) / 10f);
+            statusText = "Workspace Zoom: " + Math.round(zoom * 100) + "%";
+        }).dimensions(w - 24, 8, 18, 16).build());
+
+        // Поле ввода количества тиков (для всех блоков с (_) ticks)
+        int px = w - 122;
+        int bw = 114;
+        int bh = 15;
+        String prevTicks = (customTicksField != null && !customTicksField.getText().isEmpty()) ? customTicksField.getText() : "10";
+        customTicksField = new TextFieldWidget(this.textRenderer, px + 44, 28, bw - 44, 15, Text.literal("Ticks"));
+        customTicksField.setText(prevTicks);
+        addDrawableChild(customTicksField);
+
+        int py = 47;
         switch (activeCategory) {
             case "MOVEMENT" -> {
-                addBlockBtn(px, py, bw, bh, "Move Fwd (10t)", "MOVE", "FORWARD", 10); py += 18;
-                addBlockBtn(px, py, bw, bh, "Move Back (10t)", "MOVE", "BACKWARD", 10); py += 18;
-                addBlockBtn(px, py, bw, bh, "Move Left (10t)", "MOVE", "LEFT", 10); py += 18;
-                addBlockBtn(px, py, bw, bh, "Move Right (10t)", "MOVE", "RIGHT", 10); py += 18;
-                addBlockBtn(px, py, bw, bh, "Jump", "JUMP", "", 0); py += 18;
-                addBlockBtn(px, py, bw, bh, "Sneak (10t)", "SNEAK", "", 10); py += 18;
-                addBlockBtn(px, py, bw, bh, "Unsneak", "SNEAK", "", 0); py += 18;
-                addBlockBtn(px, py, bw, bh, "Strafe ON", "STRAFE", "ON", 0); py += 18;
-                addBlockBtn(px, py, bw, bh, "Look Target", "LOOK", "TARGET", 0); py += 18;
-                addBlockBtn(px, py, bw, bh, "Look Away (180)", "LOOK", "AWAY", 0); py += 18;
-                addBlockBtn(px, py, bw, bh, "Aimlock OFF (5t)", "AIMLOCK", "OFF", 5); py += 18;
-                addBlockBtn(px, py, bw, bh, "Aimlock ON", "AIMLOCK", "ON", 0);
+                addBlockBtn(px, py, bw, bh, "Move Fwd (10t)", "MOVE", "FORWARD", 10, false); py += 16;
+                addCustomTickBtn(px, py, bw, bh, "Move Fwd (_)t", "MOVE", "FORWARD"); py += 17;
+                addCustomTickBtn(px, py, bw, bh, "Move Back (_)t", "MOVE", "BACKWARD"); py += 17;
+                addCustomTickBtn(px, py, bw, bh, "Move Left (_)t", "MOVE", "LEFT"); py += 17;
+                addCustomTickBtn(px, py, bw, bh, "Move Right (_)t", "MOVE", "RIGHT"); py += 17;
+                addBlockBtn(px, py, bw, bh, "Jump", "JUMP", "", 0, false); py += 16;
+                addCustomTickBtn(px, py, bw, bh, "Sneak (_)t", "SNEAK", ""); py += 17;
+                addBlockBtn(px, py, bw, bh, "Strafe ON", "STRAFE", "ON", 0, false); py += 16;
+                addBlockBtn(px, py, bw, bh, "Look Target", "LOOK", "TARGET", 0, false); py += 16;
+                addCustomTickBtn(px, py, bw, bh, "Look Away (_)t", "LOOK", "AWAY"); py += 17;
+                addCustomTickBtn(px, py, bw, bh, "Aimlock OFF (_)t", "AIMLOCK", "OFF"); py += 17;
+                addBlockBtn(px, py, bw, bh, "Aimlock ON", "AIMLOCK", "ON", 0, false);
             }
             case "ATTACK" -> {
-                addBlockBtn(px, py, bw, bh, "Mace Attack", "MACE_ATTACK", "", 0); py += 18;
-                addBlockBtn(px, py, bw, bh, "Crit Attack", "CRIT", "", 0); py += 18;
-                addBlockBtn(px, py, bw, bh, "Breach Swap", "BREACH_SWAP", "", 0); py += 18;
-                addBlockBtn(px, py, bw, bh, "Lunge Swap", "LUNGE_SWAP", "", 0); py += 18;
-                addBlockBtn(px, py, bw, bh, "Attack Once", "ATTACK", "", 0); py += 18;
-                addBlockBtn(px, py, bw, bh, "AutoAxe ON", "AUTO_AXE", "ON", 0); py += 18;
-                addBlockBtn(px, py, bw, bh, "W-Tap ON", "WTAP", "ON", 0);
+                addBlockBtn(px, py, bw, bh, "Mace Attack", "MACE_ATTACK", "", 0, false); py += 17;
+                addBlockBtn(px, py, bw, bh, "Crit Attack", "CRIT", "", 0, false); py += 17;
+                addBlockBtn(px, py, bw, bh, "Breach Swap", "BREACH_SWAP", "", 0, false); py += 17;
+                addBlockBtn(px, py, bw, bh, "Lunge Swap", "LUNGE_SWAP", "", 0, false); py += 17;
+                addBlockBtn(px, py, bw, bh, "Attack Once", "ATTACK", "", 0, false); py += 17;
+                addBlockBtn(px, py, bw, bh, "AutoAxe ON", "AUTO_AXE", "ON", 0, false); py += 17;
+                addBlockBtn(px, py, bw, bh, "W-Tap ON", "WTAP", "ON", 0, false);
             }
             case "UTILITY" -> {
-                addBlockBtn(px, py, bw, bh, "Wind Charge", "WIND_CHARGE", "", 0); py += 18;
-                addBlockBtn(px, py, bw, bh, "Cart PvP", "CART", "", 0); py += 18;
-                addBlockBtn(px, py, bw, bh, "Place Cobweb", "COBWEB", "", 0); py += 18;
-                addBlockBtn(px, py, bw, bh, "Pearl Back", "PEARL_BACK", "", 0); py += 18;
-                addBlockBtn(px, py, bw, bh, "Splash Heal II", "HEAL", "splashhealing2", 0); py += 18;
-                addBlockBtn(px, py, bw, bh, "Drink Heal II", "HEAL", "healingpot2", 0); py += 18;
-                addBlockBtn(px, py, bw, bh, "Shield (20t)", "SHIELD", "", 20); py += 18;
-                addBlockBtn(px, py, bw, bh, "Shield Release", "SHIELD", "", 0); py += 18;
-                addBlockBtn(px, py, bw, bh, "Avoid Cobweb", "AVOID", "cobweb", 20); py += 18;
-                addBlockBtn(px, py, bw, bh, "Swap Offhand", "SWAP_OFFHAND", "", 0);
+                addBlockBtn(px, py, bw, bh, "Wind Charge", "WIND_CHARGE", "", 0, false); py += 16;
+                addBlockBtn(px, py, bw, bh, "Cart PvP", "CART", "", 0, false); py += 16;
+                addBlockBtn(px, py, bw, bh, "Place Cobweb", "COBWEB", "", 0, false); py += 16;
+                addBlockBtn(px, py, bw, bh, "Pearl Back", "PEARL_BACK", "", 0, false); py += 16;
+                addBlockBtn(px, py, bw, bh, "Splash Heal II", "HEAL", "splashhealing2", 0, false); py += 16;
+                addBlockBtn(px, py, bw, bh, "Drink Heal II", "HEAL", "healingpot2", 0, false); py += 16;
+                addBlockBtn(px, py, bw, bh, "Shield (20t)", "SHIELD", "", 20, false); py += 16;
+                addCustomTickBtn(px, py, bw, bh, "Shield (_)t", "SHIELD", ""); py += 17;
+                addCustomTickBtn(px, py, bw, bh, "Avoid Web (_)t", "AVOID", "cobweb"); py += 17;
+                addBlockBtn(px, py, bw, bh, "Swap Offhand", "SWAP_OFFHAND", "", 0, false);
             }
             case "LOGIC" -> {
-                addBlockBtn(px, py, bw, bh, "Wait +2t", "WAIT", "", 2); py += 18;
-                addBlockBtn(px, py, bw, bh, "Wait +5t", "WAIT", "", 5); py += 18;
-                addBlockBtn(px, py, bw, bh, "Repeat (3x)", "REPEAT", "", 3); py += 18;
-                addBlockBtn(px, py, bw, bh, "Repeat Forever", "REPEAT_FOREVER", "", 0); py += 18;
-                addBlockBtn(px, py, bw, bh, "Repeat Until Mace", "REPEAT_UNTIL", "MACE_READY", 0); py += 18;
-                addBlockBtn(px, py, bw, bh, "While Dist < 4", "WHILE", "DIST<4.0", 0); py += 18;
-                addBlockBtn(px, py, bw, bh, "If Dist < 4", "IF_DIST", "4.0", 0); py += 18;
-                addBlockBtn(px, py, bw, bh, "Break Loop", "BREAK_LOOP", "", 0); py += 18;
-                addBlockBtn(px, py, bw, bh, "End Loop / If", "END_BLOCK", "", 0); py += 18;
-                addBlockBtn(px, py, bw, bh, "End Function", "END_FUNC", "", 0);
+                addBlockBtn(px, py, bw, bh, "Wait +2t", "WAIT", "", 2, false); py += 16;
+                addCustomTickBtn(px, py, bw, bh, "Wait (_)t", "WAIT", ""); py += 17;
+                addBlockBtn(px, py, bw, bh, "Repeat (3x)", "REPEAT", "", 3, false); py += 16;
+                addCustomTickBtn(px, py, bw, bh, "Repeat (_)x", "REPEAT", ""); py += 17;
+                addBlockBtn(px, py, bw, bh, "Repeat Forever", "REPEAT_FOREVER", "", 0, false); py += 16;
+                addBlockBtn(px, py, bw, bh, "Repeat Until Mace", "REPEAT_UNTIL", "MACE_READY", 0, false); py += 16;
+                addBlockBtn(px, py, bw, bh, "While Dist < 4", "WHILE", "DIST<4.0", 0, false); py += 16;
+                addBlockBtn(px, py, bw, bh, "If Dist < 4", "IF_DIST", "4.0", 0, false); py += 16;
+                addBlockBtn(px, py, bw, bh, "Break Loop", "BREAK_LOOP", "", 0, false); py += 16;
+                addBlockBtn(px, py, bw, bh, "End Loop / If", "END_BLOCK", "", 0, false); py += 16;
+                addBlockBtn(px, py, bw, bh, "End Function", "END_FUNC", "", 0, false);
             }
             case "VARS" -> {
-                varNameField = new TextFieldWidget(this.textRenderer, px, py, 74, 16, Text.literal("Var"));
+                varNameField = new TextFieldWidget(this.textRenderer, px, py, 78, 15, Text.literal("Var"));
                 varNameField.setText("myVar");
                 addDrawableChild(varNameField);
                 addDrawableChild(ButtonWidget.builder(Text.literal("+Var"), b -> {
@@ -169,17 +195,17 @@ public class FunctionEditorScreen extends Screen {
                         FunctionManager.VARIABLES.add(vn);
                         init();
                     }
-                }).dimensions(px + 76, py, 32, 16).build());
-                py += 20;
+                }).dimensions(px + 80, py, 34, 15).build());
+                py += 19;
                 for (String v : FunctionManager.VARIABLES) {
-                    if (py + 54 > h - 30) break;
-                    addBlockBtn(px, py, bw, bh, "Set " + v + " = 0", "SET_VAR", v, 0); py += 18;
-                    addBlockBtn(px, py, bw, bh, "Add " + v + " +1", "ADD_VAR", v, 1); py += 18;
-                    addBlockBtn(px, py, bw, bh, "If " + v + " >= 3", "IF_VAR", v, 3); py += 20;
+                    if (py + 51 > h - 30) break;
+                    addCustomTickBtn(px, py, bw, bh, "Set " + v + " = (_)", "SET_VAR", v); py += 16;
+                    addCustomTickBtn(px, py, bw, bh, "Add " + v + " +(_)", "ADD_VAR", v); py += 16;
+                    addCustomTickBtn(px, py, bw, bh, "If " + v + " >= (_)", "IF_VAR", v); py += 19;
                 }
             }
         }
-        // Поле ввода заметки или названия публикации
+
         noteOrPublishField = new TextFieldWidget(this.textRenderer, 162, h - 46, 200, 16, Text.literal("Input"));
         noteOrPublishField.setVisible(editingNoteIdx != -1 || publishMode);
         if (editingNoteIdx != -1) {
@@ -222,7 +248,6 @@ public class FunctionEditorScreen extends Screen {
             }).dimensions(366, h - 46, 92, 16).build());
         }
 
-        // Нижняя панель кнопок
         int by = h - 24;
         addDrawableChild(ButtonWidget.builder(Text.literal("Save"), b -> {
             FunctionManager.save();
@@ -234,7 +259,7 @@ public class FunctionEditorScreen extends Screen {
             editingNoteIdx = -1;
             ctxMenuIdx = -1;
             publishSelected.clear();
-            statusText = publishMode ? "§eClick blocks (Shift+Click multi) then Confirm Publish" : "Drag: Move | RMB: Note/Delete | Shift+LMB: Delete";
+            statusText = publishMode ? "§eClick blocks (Shift+Click multi) then Confirm Publish" : "+/-: Zoom | Drag: Move | RMB: Note/Del | Shift+LMB: Del";
             init();
         }).dimensions(54, by, 54, 16).build());
 
@@ -252,7 +277,6 @@ public class FunctionEditorScreen extends Screen {
             }
         }).dimensions(162, by, 68, 16).build());
     }
-
     private void addCatTab(int x, int y, int w, String label, String catId) {
         String txt = activeCategory.equals(catId) ? "§e" + label : label;
         addDrawableChild(ButtonWidget.builder(Text.literal(txt), b -> {
@@ -262,12 +286,24 @@ public class FunctionEditorScreen extends Screen {
         }).dimensions(x, y, w, 16).build());
     }
 
-    private void addBlockBtn(int x, int y, int w, int h, String title, String type, String arg, int ticks) {
+    private void addCustomTickBtn(int x, int y, int w, int h, String title, String type, String arg) {
+        addBlockBtn(x, y, w, h, title, type, arg, 0, true);
+    }
+
+    private void addBlockBtn(int x, int y, int w, int h, String title, String type, String arg, int defaultTicks, boolean useCustomInput) {
         addDrawableChild(ButtonWidget.builder(Text.literal(title), b -> {
+            int val = defaultTicks;
+            if (useCustomInput && customTicksField != null) {
+                try {
+                    val = Math.max(0, Integer.parseInt(customTicksField.getText().trim()));
+                } catch (Exception ignored) {
+                    val = 10;
+                }
+            }
             List<FunctionManager.FuncStep> list = getSteps();
             int nextY = 14 + list.size() * 24;
             if (nextY > this.height - 85) nextY = 14 + (list.size() % 8) * 24;
-            list.add(new FunctionManager.FuncStep(type, arg, ticks, "", 18, nextY));
+            list.add(new FunctionManager.FuncStep(type, arg, val, "", 18, nextY));
             selectedIdx = list.size() - 1;
             FunctionManager.save();
         }).dimensions(x, y, w, h).build());
@@ -283,6 +319,48 @@ public class FunctionEditorScreen extends Screen {
         return InputUtil.isKeyPressed(win, GLFW.GLFW_KEY_LEFT_SHIFT) || InputUtil.isKeyPressed(win, GLFW.GLFW_KEY_RIGHT_SHIFT);
     }
 
+    private boolean anyTextFocused() {
+        return (nameField != null && nameField.isFocused())
+            || (customTicksField != null && customTicksField.isFocused())
+            || (varNameField != null && varNameField.isFocused())
+            || (noteOrPublishField != null && noteOrPublishField.isFocused());
+    }
+
+    @Override
+    public boolean keyPressed(KeyInput input) {
+        if (!anyTextFocused()) {
+            int key = input.key();
+            if (key == GLFW.GLFW_KEY_EQUAL || key == GLFW.GLFW_KEY_KP_ADD) {
+                zoom = Math.min(2.0f, Math.round((zoom + 0.1f) * 10f) / 10f);
+                statusText = "Workspace Zoom: " + Math.round(zoom * 100) + "%";
+                return true;
+            }
+            if (key == GLFW.GLFW_KEY_MINUS || key == GLFW.GLFW_KEY_KP_SUBTRACT) {
+                zoom = Math.max(0.5f, Math.round((zoom - 0.1f) * 10f) / 10f);
+                statusText = "Workspace Zoom: " + Math.round(zoom * 100) + "%";
+                return true;
+            }
+        }
+        return super.keyPressed(input);
+    }
+
+    @Override
+    public boolean charTyped(CharInput input) {
+        if (!anyTextFocused()) {
+            int cp = input.codepoint();
+            if (cp == '+') {
+                zoom = Math.min(2.0f, Math.round((zoom + 0.1f) * 10f) / 10f);
+                statusText = "Workspace Zoom: " + Math.round(zoom * 100) + "%";
+                return true;
+            }
+            if (cp == '-') {
+                zoom = Math.max(0.5f, Math.round((zoom - 0.1f) * 10f) / 10f);
+                statusText = "Workspace Zoom: " + Math.round(zoom * 100) + "%";
+                return true;
+            }
+        }
+        return super.charTyped(input);
+    }
     @Override
     public boolean mouseClicked(Click click, boolean doubled) {
         double mx = click.x();
@@ -291,10 +369,9 @@ public class FunctionEditorScreen extends Screen {
 
         int canvasX = 162;
         int canvasY = 28;
-        int canvasW = this.width - 284;
+        int canvasW = this.width - 290;
         int canvasH = this.height - 56;
 
-        // Проверка клика по контекстному меню на ПКМ
         if (ctxMenuIdx != -1) {
             if (mx >= ctxMenuX && mx <= ctxMenuX + 86 && my >= ctxMenuY && my <= ctxMenuY + 34) {
                 List<FunctionManager.FuncStep> list = getSteps();
@@ -317,15 +394,20 @@ public class FunctionEditorScreen extends Screen {
             ctxMenuIdx = -1;
         }
 
-        // Проверка клика по блокам на чёрном холсте
         if (mx >= canvasX && mx <= canvasX + canvasW && my >= canvasY && my <= canvasY + canvasH) {
+            if (button == 2) {
+                panningCanvas = true;
+                panStartX = (int) mx - panX;
+                panStartY = (int) my - panY;
+                return true;
+            }
             List<FunctionManager.FuncStep> list = getSteps();
             for (int i = list.size() - 1; i >= 0; i--) {
                 FunctionManager.FuncStep st = list.get(i);
-                int bx = canvasX + st.x;
-                int by = canvasY + st.y;
-                int bw = Math.min(canvasW - 12, Math.max(115, this.textRenderer.getWidth(st.displayText()) + 22));
-                int bh = 18;
+                int bx = canvasX + panX + Math.round(st.x * zoom);
+                int by = canvasY + panY + Math.round(st.y * zoom);
+                int bw = Math.round(Math.max(115, this.textRenderer.getWidth((i + 1) + ". " + st.displayText()) + 14) * zoom);
+                int bh = Math.max(12, Math.round(18 * zoom));
                 if (mx >= bx && mx <= bx + bw && my >= by && my <= by + bh) {
                     boolean shift = isShiftDown();
                     if (button == 1) {
@@ -360,16 +442,19 @@ public class FunctionEditorScreen extends Screen {
 
     @Override
     public boolean mouseDragged(Click click, double offsetX, double offsetY) {
+        if (panningCanvas && click.button() == 2) {
+            panX = (int) click.x() - panStartX;
+            panY = (int) click.y() - panStartY;
+            return true;
+        }
         if (draggingIdx != -1 && click.button() == 0) {
             List<FunctionManager.FuncStep> list = getSteps();
             if (draggingIdx >= 0 && draggingIdx < list.size()) {
                 int canvasX = 162;
                 int canvasY = 28;
-                int canvasW = this.width - 284;
-                int canvasH = this.height - 56;
                 FunctionManager.FuncStep st = list.get(draggingIdx);
-                st.x = Math.max(4, Math.min(canvasW - 90, (int) click.x() - dragOffX - canvasX));
-                st.y = Math.max(4, Math.min(canvasH - 22, (int) click.y() - dragOffY - canvasY));
+                st.x = Math.max(0, Math.round(((float) click.x() - dragOffX - canvasX - panX) / zoom));
+                st.y = Math.max(0, Math.round(((float) click.y() - dragOffY - canvasY - panY) / zoom));
                 return true;
             }
         }
@@ -378,6 +463,7 @@ public class FunctionEditorScreen extends Screen {
 
     @Override
     public boolean mouseReleased(Click click) {
+        panningCanvas = false;
         if (draggingIdx != -1) {
             draggingIdx = -1;
             FunctionManager.save();
@@ -393,6 +479,12 @@ public class FunctionEditorScreen extends Screen {
             if (verticalAmount > 0 && funcListScroll > 0) { funcListScroll--; init(); }
             return true;
         }
+        if (mouseX >= 162 && mouseX <= this.width - 128) {
+            if (verticalAmount > 0) zoom = Math.min(2.0f, Math.round((zoom + 0.1f) * 10f) / 10f);
+            if (verticalAmount < 0) zoom = Math.max(0.5f, Math.round((zoom - 0.1f) * 10f) / 10f);
+            statusText = "Workspace Zoom: " + Math.round(zoom * 100) + "%";
+            return true;
+        }
         return super.mouseScrolled(mouseX, mouseY, horizontalAmount, verticalAmount);
     }
 
@@ -402,20 +494,22 @@ public class FunctionEditorScreen extends Screen {
 
         int canvasX = 162;
         int canvasY = 28;
-        int canvasW = this.width - 284;
+        int canvasW = this.width - 290;
         int canvasH = this.height - 56;
         context.fill(canvasX, canvasY, canvasX + canvasW, canvasY + canvasH, 0xFF07070A);
 
         super.render(context, mouseX, mouseY, delta);
+        context.drawTextWithShadow(this.textRenderer, "Ticks:", this.width - 120, 32, 0xFFAAAAAA);
 
+        context.enableScissor(canvasX, canvasY, canvasX + canvasW, canvasY + canvasH);
         List<FunctionManager.FuncStep> list = getSteps();
         for (int i = 0; i < list.size(); i++) {
             FunctionManager.FuncStep st = list.get(i);
-            int bx = canvasX + st.x;
-            int by = canvasY + st.y;
+            int bx = canvasX + panX + Math.round(st.x * zoom);
+            int by = canvasY + panY + Math.round(st.y * zoom);
             String label = (i + 1) + ". " + st.displayText();
-            int bw = Math.min(canvasW - 12, Math.max(115, this.textRenderer.getWidth(label) + 14));
-            int bh = 18;
+            int bw = Math.round(Math.max(115, this.textRenderer.getWidth(label) + 14) * zoom);
+            int bh = Math.max(12, Math.round(18 * zoom));
 
             int color = st.categoryColor();
             if (publishMode && publishSelected.contains(i)) color = 0xFF22A047;
@@ -423,8 +517,9 @@ public class FunctionEditorScreen extends Screen {
 
             context.fill(bx, by, bx + bw, by + bh, color);
             context.fill(bx, by + bh - 2, bx + bw, by + bh, 0x55000000);
-            context.drawTextWithShadow(this.textRenderer, label, bx + 6, by + 5, 0xFFFFFFFF);
+            context.drawTextWithShadow(this.textRenderer, label, bx + 5, by + Math.max(2, (bh - 8) / 2), 0xFFFFFFFF);
         }
+        context.disableScissor();
 
         if (ctxMenuIdx != -1) {
             context.fill(ctxMenuX, ctxMenuY, ctxMenuX + 86, ctxMenuY + 34, 0xF020222E);
