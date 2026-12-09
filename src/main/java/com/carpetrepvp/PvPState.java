@@ -1,7 +1,9 @@
 package com.carpetrepvp;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 public class PvPState {
@@ -44,6 +46,7 @@ public class PvPState {
     public int funcPc = 0;
     public int funcWaitTicks = 0;
     public final List<LoopFrame> loopStack = new ArrayList<>();
+    public final Map<String, Integer> vars = new HashMap<>();
 
     public static class LoopFrame {
         public int startPc;
