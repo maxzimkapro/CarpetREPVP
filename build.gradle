@@ -3,7 +3,7 @@ plugins {
     id 'maven-publish'
 }
 
-version = "1.0.1"
+version = "1.1.0"
 group = "com.carpetrepvp"
 
 base {
@@ -13,8 +13,6 @@ base {
 repositories {
     mavenCentral()
     maven { url = 'https://fabricmc.net' }
-    maven { url = 'https://dy.fi' }
-    maven { url = 'https://modrinth.com' }
 }
 
 dependencies {
