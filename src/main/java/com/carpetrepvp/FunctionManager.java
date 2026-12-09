@@ -14,6 +14,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -26,24 +27,39 @@ public class FunctionManager {
     public static final String GITHUB_PRESETS_URL = "https://githubusercontent.com";
 
     public static final Map<String, List<FuncStep>> FUNCTIONS = new LinkedHashMap<>();
+    public static final List<String> VARIABLES = new ArrayList<>();
 
     public static class FuncStep {
         public String type;
         public String arg;
         public int ticks;
         public String note;
+        public int x = 20;
+        public int y = 20;
 
         public FuncStep() {}
 
-        public FuncStep(String type, String arg, int ticks, String note) {
+        public FuncStep(String type, String arg, int ticks, String note, int x, int y) {
             this.type = type;
             this.arg = arg;
             this.ticks = ticks;
             this.note = note == null ? "" : note;
+            this.x = x;
+            this.y = y;
         }
 
         public FuncStep copy() {
-            return new FuncStep(type, arg, ticks, note);
+            return new FuncStep(type, arg, ticks, note, x, y);
+        }
+
+        public int categoryColor() {
+            return switch (type) {
+                case "MOVE", "JUMP", "SNEAK", "STRAFE", "LOOK", "LOOK_PITCH", "AIMLOCK" -> 0xFF2B6CB0; // Blue: Movement
+                case "MACE_ATTACK", "CRIT", "BREACH_SWAP", "LUNGE_SWAP", "ATTACK", "AUTO_AXE", "WTAP" -> 0xFFC53030; // Red: Attack
+                case "WIND_CHARGE", "CART", "COBWEB", "PEARL_BACK", "HEAL", "SHIELD", "SLOT", "SWAP_OFFHAND", "AVOID" -> 0xFF2F855A; // Green: Utility/Food
+                case "SET_VAR", "ADD_VAR", "IF_VAR" -> 0xFFD69E2E; // Gold: Variables
+                default -> 0xFF6B46C1; // Purple: Logic & Loops
+            };
         }
 
         public String displayText() {
@@ -72,6 +88,9 @@ public class FunctionManager {
                 case "LOOK_PITCH" -> "Look Pitch " + arg + "°";
                 case "AIMLOCK" -> "Aimlock " + arg + (ticks > 0 ? " (" + ticks + "t)" : "");
                 case "AVOID" -> "Avoid " + arg + (ticks > 0 ? " (" + ticks + "t)" : "");
+                case "SET_VAR" -> "Set [" + arg + "] = " + ticks;
+                case "ADD_VAR" -> "Change [" + arg + "] by " + (ticks >= 0 ? "+" + ticks : ticks);
+                case "IF_VAR" -> "If [" + arg + "] >= " + ticks;
                 case "WAIT" -> "Wait " + ticks + "t";
                 case "REPEAT" -> "Repeat (" + ticks + " times)";
                 case "REPEAT_FOREVER" -> "Repeat Forever";
@@ -93,21 +112,31 @@ public class FunctionManager {
             installDefaultTemplates();
             save();
         }
+        if (VARIABLES.isEmpty()) {
+            VARIABLES.add("comboCount");
+        }
+    }
+
+    public static void sortStepsByY(String funcName) {
+        List<FuncStep> list = FUNCTIONS.get(funcName);
+        if (list != null) {
+            list.sort(Comparator.comparingInt(s -> s.y));
+        }
     }
 
     public static void installDefaultTemplates() {
         List<FuncStep> windMace = new ArrayList<>();
-        windMace.add(new FuncStep("WIND_CHARGE", "", 0, "Подброс ветром"));
-        windMace.add(new FuncStep("WAIT", "", 2, ""));
-        windMace.add(new FuncStep("MACE_ATTACK", "", 0, "Удар булавой"));
-        windMace.add(new FuncStep("END_FUNC", "", 0, ""));
+        windMace.add(new FuncStep("WIND_CHARGE", "", 0, "Launch upward with wind charge", 24, 16));
+        windMace.add(new FuncStep("WAIT", "", 2, "Wait 2 ticks", 24, 42));
+        windMace.add(new FuncStep("MACE_ATTACK", "", 0, "Land mace smash", 24, 68));
+        windMace.add(new FuncStep("END_FUNC", "", 0, "", 24, 94));
         FUNCTIONS.put("WindMaceCombo", windMace);
 
         List<FuncStep> cartTrap = new ArrayList<>();
-        cartTrap.add(new FuncStep("COBWEB", "", 0, "Фиксация в паутине"));
-        cartTrap.add(new FuncStep("WAIT", "", 2, ""));
-        cartTrap.add(new FuncStep("CART", "", 0, "Подрыв вагонетки"));
-        cartTrap.add(new FuncStep("END_FUNC", "", 0, ""));
+        cartTrap.add(new FuncStep("COBWEB", "", 0, "Trap target in cobweb", 24, 16));
+        cartTrap.add(new FuncStep("WAIT", "", 2, "Wait 2 ticks", 24, 42));
+        cartTrap.add(new FuncStep("CART", "", 0, "Place rail, TNT cart and shoot", 24, 68));
+        cartTrap.add(new FuncStep("END_FUNC", "", 0, "", 24, 94));
         FUNCTIONS.put("CartTrap", cartTrap);
     }
 
@@ -120,6 +149,15 @@ public class FunctionManager {
                     if (loaded != null) {
                         FUNCTIONS.clear();
                         FUNCTIONS.putAll(loaded);
+                        for (List<FuncStep> list : FUNCTIONS.values()) {
+                            for (int i = 0; i < list.size(); i++) {
+                                FuncStep st = list.get(i);
+                                if (st.x == 0 && st.y == 0) {
+                                    st.x = 24;
+                                    st.y = 16 + i * 26;
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -129,6 +167,7 @@ public class FunctionManager {
     public static void save() {
         try {
             Files.createDirectories(CONFIG_DIR);
+            for (String k : FUNCTIONS.keySet()) sortStepsByY(k);
             try (Writer w = Files.newBufferedWriter(SAVE_FILE, StandardCharsets.UTF_8)) {
                 GSON.toJson(FUNCTIONS, w);
             }
