@@ -7,8 +7,10 @@ import com.mojang.brigadier.arguments.BoolArgumentType;
 import com.mojang.brigadier.arguments.FloatArgumentType;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
+import com.mojang.brigadier.suggestion.SuggestionProvider;
 import net.fabricmc.api.ModInitializer;
 import net.minecraft.command.CommandRegistryAccess;
+import net.minecraft.command.CommandSource;
 import net.minecraft.command.argument.EntityArgumentType;
 import net.minecraft.server.command.ServerCommandSource;
 import net.minecraft.server.network.ServerPlayerEntity;
@@ -19,6 +21,11 @@ import static net.minecraft.server.command.CommandManager.argument;
 import static net.minecraft.server.command.CommandManager.literal;
 
 public class CarpetREPVPMod implements ModInitializer, CarpetExtension {
+    private static final SuggestionProvider<ServerCommandSource> FUNC_SUGGESTIONS = (ctx, builder) -> {
+        FunctionManager.load();
+        return CommandSource.suggestMatching(FunctionManager.FUNCTIONS.keySet(), builder);
+    };
+
     @Override
     public void onInitialize() {
         CarpetServer.manageExtension(this);
@@ -34,7 +41,7 @@ public class CarpetREPVPMod implements ModInitializer, CarpetExtension {
                 return 1;
             }))
             .then(literal("export")
-                .then(argument("name", StringArgumentType.word()).executes(ctx -> {
+                .then(argument("name", StringArgumentType.word()).suggests(FUNC_SUGGESTIONS).executes(ctx -> {
                     String name = StringArgumentType.getString(ctx, "name");
                     String json = FunctionManager.exportToJson(name);
                     if (json.isEmpty()) ctx.getSource().sendError(Text.literal("Function not found: " + name));
@@ -78,7 +85,7 @@ public class CarpetREPVPMod implements ModInitializer, CarpetExtension {
         dispatcher.register(literal("player")
             .then(argument("player", StringArgumentType.word())
                 .then(literal("runfunc")
-                    .then(argument("func", StringArgumentType.word()).executes(ctx -> {
+                    .then(argument("func", StringArgumentType.word()).suggests(FUNC_SUGGESTIONS).executes(ctx -> {
                         ServerPlayerEntity bot = getBot(ctx.getSource(), StringArgumentType.getString(ctx, "player"));
                         if (bot != null) PvPController.runCustomFunction(bot, StringArgumentType.getString(ctx, "func"));
                         return 1;
@@ -91,46 +98,14 @@ public class CarpetREPVPMod implements ModInitializer, CarpetExtension {
                     ctx.getSource().sendFeedback(() -> Text.literal("MaceTracker [" + bot.getName().getString() + "]: " + res).formatted(Formatting.AQUA), false);
                     return res;
                 }))
-                .then(literal("crit").executes(ctx -> {
-                    ServerPlayerEntity bot = getBot(ctx.getSource(), StringArgumentType.getString(ctx, "player"));
-                    if (bot != null) PvPController.startCrit(bot);
-                    return 1;
-                }))
-                .then(literal("maceattack").executes(ctx -> {
-                    ServerPlayerEntity bot = getBot(ctx.getSource(), StringArgumentType.getString(ctx, "player"));
-                    if (bot != null) PvPController.startMaceAttack(bot);
-                    return 1;
-                }))
-                .then(literal("breachswap").executes(ctx -> {
-                    ServerPlayerEntity bot = getBot(ctx.getSource(), StringArgumentType.getString(ctx, "player"));
-                    if (bot != null) PvPController.startBreachSwap(bot);
-                    return 1;
-                }))
-                .then(literal("lungeswap").executes(ctx -> {
-                    ServerPlayerEntity bot = getBot(ctx.getSource(), StringArgumentType.getString(ctx, "player"));
-                    if (bot != null) PvPController.startLungeSwap(bot);
-                    return 1;
-                }))
-                .then(literal("windcharge").executes(ctx -> {
-                    ServerPlayerEntity bot = getBot(ctx.getSource(), StringArgumentType.getString(ctx, "player"));
-                    if (bot != null) PvPController.startWindCharge(bot);
-                    return 1;
-                }))
-                .then(literal("cart").executes(ctx -> {
-                    ServerPlayerEntity bot = getBot(ctx.getSource(), StringArgumentType.getString(ctx, "player"));
-                    if (bot != null) PvPController.startCart(bot);
-                    return 1;
-                }))
-                .then(literal("cobweb").executes(ctx -> {
-                    ServerPlayerEntity bot = getBot(ctx.getSource(), StringArgumentType.getString(ctx, "player"));
-                    if (bot != null) PvPController.startCobweb(bot);
-                    return 1;
-                }))
-                .then(literal("pearlback").executes(ctx -> {
-                    ServerPlayerEntity bot = getBot(ctx.getSource(), StringArgumentType.getString(ctx, "player"));
-                    if (bot != null) PvPController.startPearlBack(bot);
-                    return 1;
-                }))
+                .then(literal("crit").executes(ctx -> { ServerPlayerEntity b = getBot(ctx.getSource(), StringArgumentType.getString(ctx, "player")); if (b != null) PvPController.startCrit(b); return 1; }))
+                .then(literal("maceattack").executes(ctx -> { ServerPlayerEntity b = getBot(ctx.getSource(), StringArgumentType.getString(ctx, "player")); if (b != null) PvPController.startMaceAttack(b); return 1; }))
+                .then(literal("breachswap").executes(ctx -> { ServerPlayerEntity b = getBot(ctx.getSource(), StringArgumentType.getString(ctx, "player")); if (b != null) PvPController.startBreachSwap(b); return 1; }))
+                .then(literal("lungeswap").executes(ctx -> { ServerPlayerEntity b = getBot(ctx.getSource(), StringArgumentType.getString(ctx, "player")); if (b != null) PvPController.startLungeSwap(b); return 1; }))
+                .then(literal("windcharge").executes(ctx -> { ServerPlayerEntity b = getBot(ctx.getSource(), StringArgumentType.getString(ctx, "player")); if (b != null) PvPController.startWindCharge(b); return 1; }))
+                .then(literal("cart").executes(ctx -> { ServerPlayerEntity b = getBot(ctx.getSource(), StringArgumentType.getString(ctx, "player")); if (b != null) PvPController.startCart(b); return 1; }))
+                .then(literal("cobweb").executes(ctx -> { ServerPlayerEntity b = getBot(ctx.getSource(), StringArgumentType.getString(ctx, "player")); if (b != null) PvPController.startCobweb(b); return 1; }))
+                .then(literal("pearlback").executes(ctx -> { ServerPlayerEntity b = getBot(ctx.getSource(), StringArgumentType.getString(ctx, "player")); if (b != null) PvPController.startPearlBack(b); return 1; }))
                 .then(literal("heal")
                     .then(literal("healingpot").executes(ctx -> { ServerPlayerEntity b = getBot(ctx.getSource(), StringArgumentType.getString(ctx, "player")); if (b != null) PvPController.startHeal(b, "healingpot"); return 1; }))
                     .then(literal("healingpot2").executes(ctx -> { ServerPlayerEntity b = getBot(ctx.getSource(), StringArgumentType.getString(ctx, "player")); if (b != null) PvPController.startHeal(b, "healingpot2"); return 1; }))
@@ -147,40 +122,16 @@ public class CarpetREPVPMod implements ModInitializer, CarpetExtension {
                 )
                 .then(literal("strafe")
                     .then(literal("on").executes(ctx -> { ServerPlayerEntity b = getBot(ctx.getSource(), StringArgumentType.getString(ctx, "player")); if (b != null) PvPController.getState(b).strafe = true; return 1; }))
-                    .then(literal("off").executes(ctx -> {
-                        ServerPlayerEntity b = getBot(ctx.getSource(), StringArgumentType.getString(ctx, "player"));
-                        if (b != null) PvPController.getState(b).strafe = false;
-                        return 1;
-                    }))
+                    .then(literal("off").executes(ctx -> { ServerPlayerEntity b = getBot(ctx.getSource(), StringArgumentType.getString(ctx, "player")); if (b != null) PvPController.getState(b).strafe = false; return 1; }))
                 )
                 .then(literal("shield")
-                    .then(literal("hold").executes(ctx -> {
-                        ServerPlayerEntity b = getBot(ctx.getSource(), StringArgumentType.getString(ctx, "player"));
-                        if (b != null) PvPController.holdShield(b, 999999);
-                        return 1;
-                    }))
-                    .then(literal("release").executes(ctx -> {
-                        ServerPlayerEntity b = getBot(ctx.getSource(), StringArgumentType.getString(ctx, "player"));
-                        if (b != null) PvPController.releaseShield(b);
-                        return 1;
-                    }))
-                    .then(argument("ticks", IntegerArgumentType.integer(1, 1200)).executes(ctx -> {
-                        ServerPlayerEntity b = getBot(ctx.getSource(), StringArgumentType.getString(ctx, "player"));
-                        if (b != null) PvPController.holdShield(b, IntegerArgumentType.getInteger(ctx, "ticks"));
-                        return 1;
-                    }))
+                    .then(literal("hold").executes(ctx -> { ServerPlayerEntity b = getBot(ctx.getSource(), StringArgumentType.getString(ctx, "player")); if (b != null) PvPController.holdShield(b, 999999); return 1; }))
+                    .then(literal("release").executes(ctx -> { ServerPlayerEntity b = getBot(ctx.getSource(), StringArgumentType.getString(ctx, "player")); if (b != null) PvPController.releaseShield(b); return 1; }))
+                    .then(argument("ticks", IntegerArgumentType.integer(1, 1200)).executes(ctx -> { ServerPlayerEntity b = getBot(ctx.getSource(), StringArgumentType.getString(ctx, "player")); if (b != null) PvPController.holdShield(b, IntegerArgumentType.getInteger(ctx, "ticks")); return 1; }))
                 )
                 .then(literal("aimlock")
-                    .then(literal("off").executes(ctx -> {
-                        ServerPlayerEntity b = getBot(ctx.getSource(), StringArgumentType.getString(ctx, "player"));
-                        if (b != null) PvPController.getState(b).aimTargetUuid = null;
-                        return 1;
-                    }))
-                    .then(argument("target", EntityArgumentType.entity()).executes(ctx -> {
-                        ServerPlayerEntity b = getBot(ctx.getSource(), StringArgumentType.getString(ctx, "player"));
-                        if (b != null) PvPController.getState(b).aimTargetUuid = EntityArgumentType.getEntity(ctx, "target").getUuid();
-                        return 1;
-                    }))
+                    .then(literal("off").executes(ctx -> { ServerPlayerEntity b = getBot(ctx.getSource(), StringArgumentType.getString(ctx, "player")); if (b != null) PvPController.getState(b).aimTargetUuid = null; return 1; }))
+                    .then(argument("target", EntityArgumentType.entity()).executes(ctx -> { ServerPlayerEntity b = getBot(ctx.getSource(), StringArgumentType.getString(ctx, "player")); if (b != null) PvPController.getState(b).aimTargetUuid = EntityArgumentType.getEntity(ctx, "target").getUuid(); return 1; }))
                 )
             )
         );
